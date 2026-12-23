@@ -30,7 +30,7 @@ const num = (v, label, min = 0) => {
 };
 const qty = v => { const n = num(v, 'Số lượng'); return n > 0 ? n : bad('Số lượng phải lớn hơn 0'); };
 const id = v => Number.isSafeInteger(v) && v > 0 ? v : bad('Mã bản ghi không hợp lệ');
-const codeOf = v => /^\d{8,12}$/.test(v ?? '') ? v : bad('Mã số phải gồm 8–12 chữ số');
+const codeOf = (v, admin) => (admin ? /^\d{8,12}$/ : /^\d{4,12}$/).test(v ?? '') ? v : bad(admin ? 'Mã số quản trị phải gồm 8–12 chữ số' : 'Mã số phải gồm ít nhất 4 chữ số');
 const roleOf = v => ['admin', 'kho', 'sale', 'xem'].includes(v) ? v : bad('Vai trò không hợp lệ');
 
 let ready;
@@ -65,30 +65,35 @@ async function api(req, env, path) {
     await db.batch([q('DELETE FROM sessions WHERE expires<?', now), q('INSERT INTO sessions VALUES(?,?,?)', await sha(t), uid, now + 30 * DAY)]);
     return json({ ok: true }, 200, cookie(t, 30 * 86400));
   };
-  // Chống dò mã: giới hạn số lần sai theo mạng và trên toàn hệ thống
-  const guard = async () => {
+  // Chống dò mã: ghi lượt thử trước khi kiểm tra, đúng thì xóa, để gửi dồn cùng lúc cũng không vượt giới hạn.
+  // Mã ngắn (nhân viên) dễ đoán nên có thêm giới hạn theo ngày.
+  const guard = async short => {
     const raw = req.headers.get('cf-connecting-ip') || 'local';
     const ip = raw.includes(':') ? raw.split(':').slice(0, 4).join(':') : raw;
-    const c = await q('SELECT COUNT(*) n, COALESCE(SUM(ip=?),0) mine FROM login_fails WHERE at>?', ip, now - WINDOW).first();
-    if (c.mine >= MAX_IP_FAILS || c.n >= MAX_ALL_FAILS) throw new Err(429, 'Nhập sai quá nhiều lần. Hãy thử lại sau 15 phút.');
-    return () => db.batch([q('DELETE FROM login_fails WHERE at<?', now - WINDOW), q('INSERT INTO login_fails VALUES(?,?)', ip, now)]);
+    const [, r] = await db.batch([q('DELETE FROM login_fails WHERE at<?', now - DAY),
+      q(`INSERT INTO login_fails SELECT ?1,?2 FROM (SELECT COUNT(*) dn, COALESCE(SUM(ip=?1),0) dm, COALESCE(SUM(at>?3),0) n, COALESCE(SUM(ip=?1 AND at>?3),0) mine FROM login_fails)
+        WHERE mine<${MAX_IP_FAILS} AND n<${short ? 100 : MAX_ALL_FAILS}${short ? ' AND dm<30 AND dn<500' : ''} RETURNING rowid AS rid`, ip, now, now - WINDOW)]);
+    const rid = r.results[0]?.rid;
+    if (!rid) throw new Err(429, 'Nhập sai quá nhiều lần. Hãy thử lại sau 15 phút, nếu vẫn không được thì báo quản trị.');
+    return () => q('DELETE FROM login_fails WHERE rowid=? AND ip=? AND at=?', rid, ip, now).run();
   };
 
   if (path === 'setup') {
     if (await q('SELECT 1 FROM users').first()) throw new Err(403, 'Phần mềm đã được thiết lập');
     if (!env.SETUP_KEY) throw new Err(403, 'Chưa cấu hình SETUP_KEY trên máy chủ');
-    const fail = await guard();
-    if (await sha(String(body.key)) !== await sha(env.SETUP_KEY)) { await fail(); throw new Err(403, 'Khóa thiết lập không đúng'); }
-    const name = text(body.name, 'tên', 80), h = await hashCode(await pepper(), codeOf(body.code));
+    const ok = await guard();
+    if (await sha(String(body.key)) !== await sha(env.SETUP_KEY)) throw new Err(403, 'Khóa thiết lập không đúng');
+    const name = text(body.name, 'tên', 80), h = await hashCode(await pepper(), codeOf(body.code, true));
     const u = await q("INSERT INTO users(name,role,code_hash) SELECT ?,'admin',? WHERE NOT EXISTS(SELECT 1 FROM users) RETURNING id", name, h).first();
     if (!u) throw new Err(403, 'Phần mềm đã được thiết lập');
+    await ok();
     return startSession(u.id);
   }
   if (path === 'login') {
-    const fail = await guard();
-    const code = String(body.code ?? '');
-    const u = /^\d{8,12}$/.test(code) && await q('SELECT id FROM users WHERE code_hash=? AND active=1', await hashCode(await pepper(), code)).first();
-    if (!u) { await fail(); throw new Err(401, 'Mã số không đúng'); }
+    const code = String(body.code ?? ''), ok = await guard(code.length < 8);
+    const u = /^\d{4,12}$/.test(code) && await q('SELECT id FROM users WHERE code_hash=? AND active=1', await hashCode(await pepper(), code)).first();
+    if (!u) throw new Err(401, 'Mã số không đúng');
+    await ok();
     return startSession(u.id);
   }
   if (path === 'logout') {
@@ -226,17 +231,19 @@ async function api(req, env, path) {
     return json({ ok: true });
   }
   if (path === 'user') {
-    const name = text(body.name, 'tên', 80), role = roleOf(body.role), h = body.code ? await hashCode(await pepper(), codeOf(body.code)) : null;
+    const name = text(body.name, 'tên', 80), role = roleOf(body.role), h = body.code ? await hashCode(await pepper(), codeOf(body.code, role === 'admin')) : null;
     try {
       if (body.id) {
         const uid = id(body.id), active = body.active ? 1 : 0;
         if (uid === me.id && (role !== 'admin' || !active)) bad('Không thể tự khóa hoặc hạ quyền chính mình');
+        // Mã cũ có thể chỉ 4 số, nên lên quản trị phải đặt mã mới
+        if (role === 'admin' && !h && await q("SELECT 1 FROM users WHERE id=? AND role<>'admin'", uid).first()) bad('Lên quản trị cần đặt mã số mới, 8–12 chữ số');
         const st = [q('UPDATE users SET name=?,role=?,active=?,code_hash=COALESCE(?,code_hash) WHERE id=?', name, role, active, h, uid)];
         // Đổi mã hoặc khóa tài khoản: đăng xuất mọi thiết bị khác của người đó
         if (h || !active) st.push(q('DELETE FROM sessions WHERE user_id=? AND token_hash<>?', uid, await sha(token)));
         await write(...st);
       } else {
-        if (!h) bad('Mã số phải gồm 8–12 chữ số');
+        if (!h) bad('Chưa nhập mã số');
         await write(q('INSERT INTO users(name,role,code_hash) VALUES(?,?,?)', name, role, h));
       }
     } catch (e) { if (/UNIQUE/.test(e.message)) bad('Mã số này không dùng được, hãy chọn mã khác'); throw e; }

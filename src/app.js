@@ -164,7 +164,7 @@ function moveForm(p) {
 }
 function userForm(u) {
   dialog(u ? 'Sửa nhân viên' : 'Thêm nhân viên', `${field('uName', 'Tên', u?.name)}<label for="uRole">Vai trò</label><select id="uRole">${[['xem', 'Chỉ xem: xem số tồn, không tạo đơn'], ['sale', 'Sale: xem tồn, tạo đơn'], ['kho', 'Thủ kho: thêm quyền nhập xuất, quản lý hàng'], ['admin', 'Quản trị: toàn quyền']].map(([k, l]) => `<option value="${k}" ${u?.role === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
-  ${field('uCode', u ? 'Mã số mới (để trống nếu giữ mã cũ)' : 'Mã số (8–12 chữ số)', '', 'inputmode="numeric" maxlength="12"')}<p><button type="button" data-a="gen">Tạo mã ngẫu nhiên</button></p><p class="mut">Ghi lại mã để đưa cho nhân viên. Sau khi lưu, phần mềm không hiện lại mã.</p>${u ? `<label class="chk"><input type="checkbox" id="uAct" ${u.active ? 'checked' : ''}> Được phép đăng nhập</label>` : ''}`, 'Lưu', async () => {
+  ${field('uCode', u ? 'Mã số mới (để trống nếu giữ mã cũ)' : 'Mã số (4 chữ số)', '', 'inputmode="numeric" maxlength="12"')}<p><button type="button" data-a="gen">Tạo mã ngẫu nhiên</button></p><p class="mut">Riêng quản trị phải dùng mã 8–12 chữ số. Ghi lại mã để đưa cho nhân viên. Sau khi lưu, phần mềm không hiện lại mã.</p>${u ? `<label class="chk"><input type="checkbox" id="uAct" ${u.active ? 'checked' : ''}> Được phép đăng nhập</label>` : ''}`, 'Lưu', async () => {
     await call('user', { id: u?.id, name: val('uName'), role: val('uRole'), code: val('uCode'), active: u ? $('uAct').checked : true }); return 'Đã lưu nhân viên';
   });
 }
@@ -239,7 +239,7 @@ const act = {
   newProduct: () => productForm(), editProduct: v => productForm(P(+v)), move: v => moveForm(P(+v)), import: importForm, export: exportCsv,
   delProduct: v => { const p = P(+v); dialog(`Xóa ${p.name}?`, '<p>Mặt hàng sẽ không còn trong danh mục. Nhật ký và đơn cũ vẫn giữ nguyên.</p>', 'Xóa hàng', async () => { await call('product/delete', { id: p.id }); return 'Đã xóa'; }); },
   newUser: () => userForm(), editUser: v => userForm(S.users.find(u => u.id === +v)),
-  gen: () => { const a = new Uint32Array(1); do crypto.getRandomValues(a); while (a[0] >= 4e9); $('uCode').value = String(a[0] % 1e8).padStart(8, '0'); },
+  gen: () => { const a = new Uint32Array(1); do crypto.getRandomValues(a); while (a[0] >= 4e9); const n = val('uRole') === 'admin' ? 8 : 4; $('uCode').value = String(a[0] % 10 ** n).padStart(n, '0'); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) act[b.dataset.a](b.dataset.v); });
 $('find').oninput = drawStock; $('findO').oninput = drawOrders;

@@ -16,6 +16,10 @@ try {
   assert.equal((await out('setup', { key: 'test-key', name: 'B', code: '99998888' })).s, 403);
   for (const [n, role, code] of [['Kho', 'kho', '22223333'], ['Lan', 'sale', '33334444'], ['Minh', 'sale', '44445555']]) assert.equal((await ad('user', { name: n, role, code })).s, 200);
   assert.equal((await ad('user', { name: 'X', role: 'sale', code: '33334444' })).s, 400);
+  // mã 4 số cho nhân viên, quản trị vẫn cần 8 số
+  assert.equal((await ad('user', { name: 'Bốn', role: 'xem', code: '0427' })).s, 200); assert.equal((await client()('login', { code: '0427' })).s, 200);
+  assert.equal((await ad('user', { name: 'X', role: 'admin', code: '1234' })).s, 400);
+  const bon = (await ad('state')).users.find(u => u.name === 'Bốn'); assert.equal((await ad('user', { ...bon, role: 'admin' })).s, 400); assert.equal((await ad('user', { ...bon, active: true })).s, 200);
   assert.equal((await ad('user', { name: 'X', role: 'sale', code: '123' })).s, 400);
   await kh('login', { code: '22223333' }); await s1('login', { code: '33334444' }); await s2('login', { code: '44445555' });
   r = await kh('import', { mode: 'set', rows: [{ sku: 'A1', name: "Áo <b>'x'</b>", unit: 'cái', stock: 100, min_stock: 20 }, { sku: 'B1', name: 'Vải', unit: 'm', stock: 0.3, min_stock: 0 }] }); assert.equal(r.s, 200, JSON.stringify(r));
@@ -72,6 +76,6 @@ try {
   // khóa tài khoản có hiệu lực ngay; chặn trang khác gửi lệnh; chặn dò mã
   const lan = (await ad('state')).users.find(u => u.name === 'Lan'); await ad('user', { ...lan, active: false }); assert.equal((await s1('state')).s, 401); assert.equal((await out('login', { code: '33334444' })).s, 401);
   assert.equal((await ad('settings', { oversell: true }, { origin: 'https://evil.example' })).s, 403);
-  for (let i = 0; i < 12; i++) r = await out('login', { code: '0000000' + i % 10 }); assert.equal(r.s, 429); assert.equal((await out('login', { code: '22223333' })).s, 429);
+  const burst = await Promise.all(Array.from({ length: 30 }, (_, i) => out('login', { code: String(9000 + i) }))); assert.equal(burst.filter(x => x.s === 401).length <= 10, true); r = await out('login', { code: '9999' }); assert.equal(r.s, 429); assert.equal((await out('login', { code: '22223333' })).s, 429);
   console.log('Tất cả kiểm tra đều đạt');
 } catch (e) { console.error(e, log.slice(-3000)); process.exitCode = 1; } finally { process.kill(-w.pid); }
