@@ -39,7 +39,7 @@ async function load() {
     if (my !== seq) return;
     $('offline').hidden = true;
     if (!d.same) { S = d; $('gate').hidden = true; $('app').hidden = false; draw(); }
-  } catch { if (S) $('offline').hidden = false; else if ($('gate').hidden) { gate(false); $('gateErr').textContent = 'Không kết nối được máy chủ. Tải lại trang để thử lại.'; } }
+  } catch (e) { if (S) $('offline').hidden = false; else if ($('gate').hidden) { gate(false); $('gateErr').textContent = e.message; } }
 }
 function gate(first) {
   S = null; seq++; setup = !!first; if ($('dlg').open) $('dlg').close();

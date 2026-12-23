@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS products(id INTEGER PRIMARY KEY, sku TEXT NOT NULL UN
 --;;
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, uid TEXT NOT NULL UNIQUE, customer TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'open' CHECK(status IN('open','done','cancelled')), user_id INTEGER NOT NULL, created_at INTEGER NOT NULL, closed_at INTEGER, closed_by INTEGER);
 --;;
+CREATE TABLE IF NOT EXISTS order_sales(order_id INTEGER PRIMARY KEY, sale TEXT NOT NULL);
+--;;
 CREATE INDEX IF NOT EXISTS orders_status ON orders(status, closed_at);
 --;;
 CREATE TABLE IF NOT EXISTS order_items(order_id INTEGER NOT NULL, product_id INTEGER NOT NULL, qty REAL NOT NULL CHECK(qty>0), PRIMARY KEY(order_id, product_id)) WITHOUT ROWID;

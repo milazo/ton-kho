@@ -34,12 +34,7 @@ const codeOf = (v, admin) => (admin ? /^\d{8,12}$/ : /^\d{4,12}$/).test(v ?? '')
 const roleOf = v => ['admin', 'kho', 'sale', 'xem'].includes(v) ? v : bad('Vai trò không hợp lệ');
 
 let ready;
-// Kho dữ liệu tạo từ bản cũ chưa có cột sale: thêm vào, giữ nguyên đơn đã có
-const addSale = async db => {
-  if (await db.prepare("SELECT 1 x FROM pragma_table_info('orders') WHERE name='sale'").first()) return;
-  await db.prepare("ALTER TABLE orders ADD COLUMN sale TEXT NOT NULL DEFAULT ''").run().catch(e => { if (!/duplicate column/i.test(e.message)) throw e; });
-};
-const init = db => ready ??= db.batch(SCHEMA.split('--;;').map(s => db.prepare(s.trim()))).then(() => addSale(db)).catch(e => { ready = null; throw e; });
+const init = db => ready ??= db.batch(SCHEMA.split('--;;').map(s => db.prepare(s.trim()))).catch(e => { ready = null; throw e; });
 const REV = "UPDATE settings SET value=value+1 WHERE key='rev'";
 
 async function api(req, env, path) {
@@ -70,12 +65,13 @@ async function api(req, env, path) {
   const guard = async short => {
     const raw = req.headers.get('cf-connecting-ip') || 'local';
     const ip = raw.includes(':') ? raw.split(':').slice(0, 4).join(':') : raw;
-    const [, r] = await db.batch([q('DELETE FROM login_fails WHERE at<?', now - DAY),
-      q(`INSERT INTO login_fails SELECT ?1,?2 FROM (SELECT COUNT(*) dn, COALESCE(SUM(ip=?1),0) dm, COALESCE(SUM(at>?3),0) n, COALESCE(SUM(ip=?1 AND at>?3),0) mine FROM login_fails)
-        WHERE mine<${MAX_IP_FAILS} AND n<${short ? 100 : MAX_ALL_FAILS}${short ? ' AND dm<30 AND dn<500' : ''} RETURNING rowid AS rid`, ip, now, now - WINDOW)]);
-    const rid = r.results[0]?.rid;
-    if (!rid) throw new Err(429, 'Nhập sai quá nhiều lần. Hãy thử lại sau 15 phút, nếu vẫn không được thì báo quản trị.');
-    return () => q('DELETE FROM login_fails WHERE rowid=? AND ip=? AND at=?', rid, ip, now).run();
+    const at = now + Math.random(), undo = () => q('DELETE FROM login_fails WHERE ip=? AND at=?', ip, at).run();
+    const [, , r] = await db.batch([q('DELETE FROM login_fails WHERE at<?', now - DAY), q('INSERT INTO login_fails VALUES(?,?)', ip, at), q('SELECT ip,at FROM login_fails')]);
+    const all = r.results, day = all.filter(x => x.ip === ip), recent = l => l.filter(x => x.at > now - WINDOW).length;
+    if (recent(day) > MAX_IP_FAILS || recent(all) > (short ? 100 : MAX_ALL_FAILS) || (short && (day.length > 30 || all.length > 500))) {
+      await undo(); throw new Err(429, 'Nhập sai quá nhiều lần. Hãy thử lại sau 15 phút, nếu vẫn không được thì báo quản trị.');
+    }
+    return undo;
   };
 
   if (path === 'setup') {
@@ -108,7 +104,7 @@ async function api(req, env, path) {
 
   if (path === 'state') {
     if (new URL(req.url).searchParams.get('rev') === String(me.rev)) return json({ same: true });
-    const ORD = `SELECT o.*, u.name AS seller, c.name AS closer, (SELECT json_group_array(json_object('id',i.product_id,'qty',i.qty,'sku',p.sku,'name',p.name,'unit',p.unit)) FROM order_items i JOIN products p ON p.id=i.product_id WHERE i.order_id=o.id) AS items FROM orders o LEFT JOIN users u ON u.id=o.user_id LEFT JOIN users c ON c.id=o.closed_by`;
+    const ORD = `SELECT o.*, x.sale AS sale_name, u.name AS seller, c.name AS closer, (SELECT json_group_array(json_object('id',i.product_id,'qty',i.qty,'sku',p.sku,'name',p.name,'unit',p.unit)) FROM order_items i JOIN products p ON p.id=i.product_id WHERE i.order_id=o.id) AS items FROM orders o LEFT JOIN order_sales x ON x.order_id=o.id LEFT JOIN users u ON u.id=o.user_id LEFT JOIN users c ON c.id=o.closed_by`;
     const [p, open, closed, s, mv, us, sl] = await db.batch([
       q('SELECT id,sku,name,unit,min_stock,stock,reserved,available FROM stock_view WHERE active=1 ORDER BY name'),
       q(`${ORD} WHERE ${sell ? 1 : 0} AND o.status='open' ORDER BY o.id DESC`),
@@ -121,7 +117,7 @@ async function api(req, env, path) {
     const set = Object.fromEntries(s.results.map(r => [r.key, r.value]));
     return json({
       me: { id: me.id, name: me.name, role: me.role }, rev: set.rev, oversell: !!set.oversell, products: p.results,
-      orders: [...open.results, ...closed.results].map(({ uid, ...o }) => ({ ...o, items: JSON.parse(o.items) })), moves: mv.results, users: us.results, sellers: sl.results.map(r => r.name),
+      orders: [...open.results, ...closed.results].map(({ uid, sale_name, ...o }) => ({ ...o, sale: sale_name || o.sale || '', items: JSON.parse(o.items) })), moves: mv.results, users: us.results, sellers: sl.results.map(r => r.name),
     });
   }
 
@@ -143,8 +139,9 @@ async function api(req, env, path) {
         const o = await q('SELECT user_id,status FROM orders WHERE id=?', old).first();
         if (!o) throw new Err(404, 'Không tìm thấy đơn');
         need(kho || o.user_id === me.id);
-        const r = await write(q("UPDATE orders SET customer=?,note=?,sale=COALESCE(NULLIF(?,''),sale) WHERE id=? AND status='open'", customer, note, sale, old),
-          q("DELETE FROM order_items WHERE order_id=? AND EXISTS(SELECT 1 FROM orders WHERE id=? AND status='open')", old, old), add('o.id=?', old));
+        const r = await write(q("UPDATE orders SET customer=?,note=? WHERE id=? AND status='open'", customer, note, old),
+          q("DELETE FROM order_items WHERE order_id=? AND EXISTS(SELECT 1 FROM orders WHERE id=? AND status='open')", old, old), add('o.id=?', old),
+          ...(sale ? [q("INSERT OR REPLACE INTO order_sales SELECT id,? FROM orders WHERE id=? AND status='open'", sale, old)] : []));
         if (!r[0].meta.changes) throw new Err(409, 'Đơn này đã xuất kho hoặc đã hủy, không sửa được');
         return json({ ok: true, id: old });
       }
@@ -152,7 +149,8 @@ async function api(req, env, path) {
       // Gửi lại cùng uid (mất mạng, bấm hai lần) không tạo đơn trùng
       const dup = await q('SELECT id FROM orders WHERE uid=?', uid).first('id');
       if (dup) return json({ ok: true, id: dup });
-      await write(q('INSERT INTO orders(uid,customer,note,sale,user_id,created_at) VALUES(?,?,?,?,?,?)', uid, customer, note, sale || me.name, me.id, now), add('o.uid=?', uid));
+      await write(q('INSERT INTO orders(uid,customer,note,user_id,created_at) VALUES(?,?,?,?,?)', uid, customer, note, me.id, now), add('o.uid=?', uid),
+        q('INSERT OR REPLACE INTO order_sales SELECT id,? FROM orders WHERE uid=?', sale || me.name, uid));
       return json({ ok: true, id: await q('SELECT id FROM orders WHERE uid=?', uid).first('id') });
     } catch (e) {
       if (!/OVERSELL/.test(e.message)) throw e;
@@ -263,7 +261,7 @@ export default {
     catch (e) {
       if (e instanceof Err) return json({ error: e.message }, e.status);
       console.error(e.stack || e);
-      return json({ error: 'Máy chủ gặp lỗi, hãy thử lại' }, 500);
+      return json({ error: `Máy chủ gặp lỗi, hãy thử lại. Chi tiết: ${String(e.message || e).slice(0, 160)}` }, 500);
     }
   },
 };
