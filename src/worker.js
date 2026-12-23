@@ -34,7 +34,12 @@ const codeOf = v => /^\d{8,12}$/.test(v ?? '') ? v : bad('Mã số phải gồm 
 const roleOf = v => ['admin', 'kho', 'sale', 'xem'].includes(v) ? v : bad('Vai trò không hợp lệ');
 
 let ready;
-const init = db => ready ??= db.batch(SCHEMA.split('--;;').map(s => db.prepare(s.trim()))).catch(e => { ready = null; throw e; });
+// Kho dữ liệu tạo từ bản cũ chưa có cột sale: thêm vào, giữ nguyên đơn đã có
+const addSale = async db => {
+  if (await db.prepare("SELECT 1 x FROM pragma_table_info('orders') WHERE name='sale'").first()) return;
+  await db.prepare("ALTER TABLE orders ADD COLUMN sale TEXT NOT NULL DEFAULT ''").run().catch(e => { if (!/duplicate column/i.test(e.message)) throw e; });
+};
+const init = db => ready ??= db.batch(SCHEMA.split('--;;').map(s => db.prepare(s.trim()))).then(() => addSale(db)).catch(e => { ready = null; throw e; });
 const REV = "UPDATE settings SET value=value+1 WHERE key='rev'";
 
 async function api(req, env, path) {
@@ -99,24 +104,25 @@ async function api(req, env, path) {
   if (path === 'state') {
     if (new URL(req.url).searchParams.get('rev') === String(me.rev)) return json({ same: true });
     const ORD = `SELECT o.*, u.name AS seller, c.name AS closer, (SELECT json_group_array(json_object('id',i.product_id,'qty',i.qty,'sku',p.sku,'name',p.name,'unit',p.unit)) FROM order_items i JOIN products p ON p.id=i.product_id WHERE i.order_id=o.id) AS items FROM orders o LEFT JOIN users u ON u.id=o.user_id LEFT JOIN users c ON c.id=o.closed_by`;
-    const [p, open, closed, s, mv, us] = await db.batch([
+    const [p, open, closed, s, mv, us, sl] = await db.batch([
       q('SELECT id,sku,name,unit,min_stock,stock,reserved,available FROM stock_view WHERE active=1 ORDER BY name'),
       q(`${ORD} WHERE ${sell ? 1 : 0} AND o.status='open' ORDER BY o.id DESC`),
       q(`${ORD} WHERE ${sell ? 1 : 0} AND o.status IN('done','cancelled') ORDER BY o.closed_at DESC LIMIT 100`),
       q("SELECT key,value FROM settings WHERE key IN('rev','oversell')"),
       q(`SELECT m.*, p.sku,p.name,p.unit,u.name AS who FROM movements m JOIN products p ON p.id=m.product_id LEFT JOIN users u ON u.id=m.user_id WHERE ${kho ? 1 : 0} ORDER BY m.id DESC LIMIT 200`),
       q(`SELECT id,name,role,active FROM users WHERE ${admin ? 1 : 0} ORDER BY active DESC,name`),
+      q(`SELECT name FROM users WHERE ${sell ? 1 : 0} AND active=1 AND role='sale' ORDER BY name`),
     ]);
     const set = Object.fromEntries(s.results.map(r => [r.key, r.value]));
     return json({
       me: { id: me.id, name: me.name, role: me.role }, rev: set.rev, oversell: !!set.oversell, products: p.results,
-      orders: [...open.results, ...closed.results].map(({ uid, ...o }) => ({ ...o, items: JSON.parse(o.items) })), moves: mv.results, users: us.results,
+      orders: [...open.results, ...closed.results].map(({ uid, ...o }) => ({ ...o, items: JSON.parse(o.items) })), moves: mv.results, users: us.results, sellers: sl.results.map(r => r.name),
     });
   }
 
   need(sell);
   if (path === 'order') {
-    const customer = text(body.customer, 'tên khách hàng', 120), note = text(body.note, 'Ghi chú', 500, false);
+    const customer = text(body.customer, 'tên khách hàng', 120), note = text(body.note, 'Ghi chú', 500, false), sale = text(body.sale, 'tên sale', 80, false);
     if (!Array.isArray(body.items) || !body.items.length) bad('Đơn hàng chưa có sản phẩm');
     if (body.items.length > 200) bad('Đơn hàng tối đa 200 dòng');
     const items = body.items.map(i => ({ id: id(i?.id), qty: qty(i?.qty) }));
@@ -132,7 +138,7 @@ async function api(req, env, path) {
         const o = await q('SELECT user_id,status FROM orders WHERE id=?', old).first();
         if (!o) throw new Err(404, 'Không tìm thấy đơn');
         need(kho || o.user_id === me.id);
-        const r = await write(q("UPDATE orders SET customer=?,note=? WHERE id=? AND status='open'", customer, note, old),
+        const r = await write(q("UPDATE orders SET customer=?,note=?,sale=COALESCE(NULLIF(?,''),sale) WHERE id=? AND status='open'", customer, note, sale, old),
           q("DELETE FROM order_items WHERE order_id=? AND EXISTS(SELECT 1 FROM orders WHERE id=? AND status='open')", old, old), add('o.id=?', old));
         if (!r[0].meta.changes) throw new Err(409, 'Đơn này đã xuất kho hoặc đã hủy, không sửa được');
         return json({ ok: true, id: old });
@@ -141,7 +147,7 @@ async function api(req, env, path) {
       // Gửi lại cùng uid (mất mạng, bấm hai lần) không tạo đơn trùng
       const dup = await q('SELECT id FROM orders WHERE uid=?', uid).first('id');
       if (dup) return json({ ok: true, id: dup });
-      await write(q('INSERT INTO orders(uid,customer,note,user_id,created_at) VALUES(?,?,?,?,?)', uid, customer, note, me.id, now), add('o.uid=?', uid));
+      await write(q('INSERT INTO orders(uid,customer,note,sale,user_id,created_at) VALUES(?,?,?,?,?,?)', uid, customer, note, sale || me.name, me.id, now), add('o.uid=?', uid));
       return json({ ok: true, id: await q('SELECT id FROM orders WHERE uid=?', uid).first('id') });
     } catch (e) {
       if (!/OVERSELL/.test(e.message)) throw e;

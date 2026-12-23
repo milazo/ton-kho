@@ -39,6 +39,10 @@ try {
   const race = await Promise.all([s1, s2].map((c, i) => c('order', { uid: 'r' + i, customer: 'R', items: [{ id: A, qty: 10 }] }))); assert.deepEqual(race.map(x => x.s).sort(), [200, 409]);
   // sửa đơn: phần đang giữ của chính đơn được tính lại; người khác không sửa/hủy được
   assert.equal((await s2('order', { id: o.id, customer: 'K', items: [{ id: A, qty: 1 }] })).s, 403);
+  // tên sale: không ghi thì lấy tên người đặt, sửa thì đổi, sửa mà không gửi thì giữ
+  const sale = async () => (await s1('state')).orders.find(x => x.id === o.id); const first = await sale(); assert.equal(first.sale, first.seller);
+  assert.equal((await s1('order', { id: o.id, customer: 'K', sale: 'Chị Mẫu', items: [{ id: A, qty: 85 }] })).s, 200); assert.equal((await sale()).sale, 'Chị Mẫu');
+  assert.equal((await s1('order', { id: o.id, customer: 'K', items: [{ id: A, qty: 85 }] })).s, 200); assert.equal((await sale()).sale, 'Chị Mẫu');
   assert.equal((await s2('order/close', { id: o.id, status: 'cancelled' })).s, 403);
   assert.equal((await s1('order/close', { id: o.id, status: 'done' })).s, 403);
   assert.equal((await s1('order', { id: o.id, customer: 'K2', items: [{ id: A, qty: 90 }] })).s, 200);

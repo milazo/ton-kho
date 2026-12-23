@@ -58,3 +58,4 @@ button{white-space:nowrap;min-width:max-content}.pick button{white-space:normal;
 @media(min-width:901px) and (max-width:1080px){#stock .bar,#stock th:nth-child(2){display:none}#stock td,#stock th{padding-inline:7px}}
 @media(max-width:900px){#stock .rb{display:flex;gap:8px;margin-top:10px}#stock .rb button{flex:1 1 0;min-height:44px}}
 @media(min-width:600px) and (max-width:900px){#stock .rb button{flex:0 0 130px}}
+.sale{display:block;margin:2px 0}

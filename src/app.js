@@ -86,13 +86,14 @@ function drawStock() {
   }).join('')}</tbody></table>${L.length > 500 ? `<p class="mut">Đang hiện 500 trong ${f(L.length)} mặt hàng. Hãy tìm để thu hẹp.</p>` : ''}`;
 }
 const OST = { open: 'Chờ xuất kho', done: 'Đã xuất kho', cancelled: 'Đã hủy' };
+const saleOf = o => o.sale || o.seller || '';
 function drawOrders() {
   const cnt = s => S.orders.filter(o => o.status === s).length;
   chips('ochips', [['open', 'Chờ xuất', cnt('open')], ['done', 'Đã xuất', cnt('done')], ['cancelled', 'Đã hủy', cnt('cancelled')]], ofilter, 'ofilter');
-  const k = plain($('findO').value.trim()), L = S.orders.filter(o => o.status === ofilter && plain(`${no(o.id)} ${o.customer} ${o.seller}`).includes(k));
+  const k = plain($('findO').value.trim()), L = S.orders.filter(o => o.status === ofilter && plain(`${no(o.id)} ${o.customer} ${saleOf(o)} ${o.seller}`).includes(k));
   $('orders').innerHTML = L.length ? L.map(o => {
     const mine = kho() || o.user_id === S.me.id;
-    return `<div class="order"><div><span class="name">${esc(o.customer)}</span><small class="mut">${no(o.id)} · ${esc(o.seller)}<br>Đặt ${when(o.created_at)}${o.closed_at ? `<br>${OST[o.status]} ${when(o.closed_at)}, ${esc(o.closer)}` : ''}</small>${o.note ? `<br>${esc(o.note)}` : ''}</div>
+    return `<div class="order"><div><span class="name">${esc(o.customer)}</span><span class="sale">Sale: <b>${esc(saleOf(o))}</b></span><small class="mut">${no(o.id)}<br>Đặt ${when(o.created_at)}${o.seller && saleOf(o) !== o.seller ? `, ${esc(o.seller)} nhập` : ""}${o.closed_at ? `<br>${OST[o.status]} ${when(o.closed_at)}, ${esc(o.closer)}` : ''}</small>${o.note ? `<br>${esc(o.note)}` : ''}</div>
     <ul>${o.items.map(i => `<li><span>${esc(i.name)}</span><b>${f(i.qty)} ${esc(i.unit)}</b></li>`).join('')}</ul>
     <div class="rb">${o.status === 'open' && mine ? `<button data-a="cancel" data-v="${o.id}">Hủy đơn</button><button data-a="editOrder" data-v="${o.id}">Sửa</button>${kho() ? `<button class="pri" data-a="ship" data-v="${o.id}">Xuất kho</button>` : ''}` : ''}</div></div>`;
   }).join('') + (ofilter === 'open' ? '' : '<p class="mut">Chỉ hiện trong 100 đơn đã xử lý gần nhất.</p>') : `<p class="empty">${k ? 'Không tìm thấy đơn phù hợp.' : 'Chưa có đơn nào ở mục này.'}</p>`;
@@ -132,10 +133,12 @@ const need = (i, label) => { const n = parseNum(val(i)); if (n === null || Numbe
 function orderForm(o, pid) {
   const uid = newId(), own = Object.fromEntries((o?.items || []).map(i => [i.id, i.qty]));
   const lines = (o?.items || []).map(i => ({ id: i.id, qty: f(i.qty) })); if (pid) lines.push({ id: pid, qty: '1' });
+  const sales = [...new Set([...(S.sellers || []), ...S.orders.map(saleOf)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi'));
   const free = id => r3((P(id)?.available ?? 0) + (own[id] || 0));
-  dialog(o ? `Sửa đơn ${no(o.id)}` : 'Tạo đơn hàng', `${field('oCus', 'Khách hàng', o?.customer, 'maxlength="120"')}<label for="oFind">Thêm hàng</label><input id="oFind" type="search" placeholder="Gõ tên hoặc mã hàng" autocomplete="off"><div class="pick" id="oPick"></div><ul class="lines" id="oLines"></ul>${field('oNote', 'Ghi chú (không bắt buộc)', o?.note, 'maxlength="500"')}`, o ? 'Lưu đơn' : 'Đặt hàng', async () => {
+  dialog(o ? `Sửa đơn ${no(o.id)}` : 'Tạo đơn hàng', `${field('oCus', 'Khách hàng', o?.customer, 'maxlength="120"')}${field('oSale', 'Đơn của sale', o ? saleOf(o) : S.me.role === 'sale' ? S.me.name : '', 'maxlength="80" list="oSales" placeholder="Gõ hoặc chọn tên sale" autocomplete="off"')}<datalist id="oSales">${sales.map(n => `<option value="${esc(n)}">`).join('')}</datalist><label for="oFind">Thêm hàng</label><input id="oFind" type="search" placeholder="Gõ tên hoặc mã hàng" autocomplete="off"><div class="pick" id="oPick"></div><ul class="lines" id="oLines"></ul>${field('oNote', 'Ghi chú (không bắt buộc)', o?.note, 'maxlength="500"')}`, o ? 'Lưu đơn' : 'Đặt hàng', async () => {
     const items = lines.map(l => { const q = parseNum(l.qty); if (!(q > 0)) throw new Error(`Số lượng của ${P(l.id)?.name} chưa đúng`); return { id: l.id, qty: q }; });
-    const r = await call('order', { id: o?.id, uid, customer: val('oCus'), note: val('oNote'), items });
+    if (!val('oSale')) throw new Error('Chưa ghi tên sale');
+    const r = await call('order', { id: o?.id, uid, customer: val('oCus'), sale: val('oSale'), note: val('oNote'), items });
     return (o ? 'Đã lưu đơn ' : 'Đã đặt đơn ') + no(r.id);
   });
   const hint = l => { const q = parseNum(l.qty) || 0, a = free(l.id), u = esc(P(l.id)?.unit); return q > a ? `<span class="out">Vượt ${f(r3(q - a))} ${u}, chỉ còn ${f(a)}</span>` : `Còn ${f(a)}, sau đơn này ${f(r3(a - q))} ${u}`; };
