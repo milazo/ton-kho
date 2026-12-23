@@ -1,4 +1,5 @@
-:root{color-scheme:light dark;--bg:light-dark(#fff,#151515);--ink:light-dark(#161616,#f3f1ea);--mut:light-dark(#5e5e58,#aaa79d);--line:light-dark(#dedcd4,#38372f);--soft:light-dark(#f5f4ef,#22211d);--y:#ffc917;--red:light-dark(#c3240f,#ff8a75);--org:light-dark(#9a5200,#ffb454);--bar:light-dark(#161616,#f3f1ea)}
+:root{color-scheme:light dark;--bg:#fff;--ink:#161616;--mut:#5e5e58;--line:#dedcd4;--soft:#f5f4ef;--y:#ffc917;--red:#c3240f;--org:#9a5200;--fld:#8d8b82;--bar:#161616}
+@media(prefers-color-scheme:dark){:root{--bg:#151515;--ink:#f3f1ea;--mut:#aaa79d;--line:#38372f;--soft:#22211d;--red:#ff8a75;--org:#ffb454;--fld:#77756b;--bar:#f3f1ea}}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",system-ui,sans-serif;font-variant-numeric:tabular-nums}
 h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:0;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
@@ -7,10 +8,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-weight:500}
 button:hover{border-color:var(--ink)}button:disabled{opacity:.5}
 .pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-input,select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1px solid light-dark(#8d8b82,#77756b);border-radius:8px;background:var(--bg)}
+input,select,textarea{width:100%;min-height:44px;padding:9px 12px;border:1px solid var(--fld);border-radius:8px;background:var(--bg)}
 :focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
 label{display:block;font-weight:500;margin:14px 0 4px}.mut{color:var(--mut)}small{font-size:14px}.err{color:var(--red);margin:10px 0;overflow-wrap:anywhere}.err:empty{display:none}
-#gate{min-height:100dvh;display:grid;place-items:center;padding:20px;background:var(--y)}
+#gate{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:20px;background:var(--y)}
 #login{width:min(400px,100%);background:var(--bg);padding:32px;border-radius:14px}#login .pri{width:100%;margin-top:16px}#code{font-size:22px;letter-spacing:.12em}
 header{background:var(--y);color:#161616;display:flex;align-items:center;gap:8px 16px;padding:8px max(4vw,16px);flex-wrap:wrap;position:sticky;top:0;z-index:2}
 header>b{font-size:19px}header button{background:none;border-color:transparent;padding:8px 10px}nav{display:flex;margin-right:auto;gap:2px}
@@ -31,7 +32,7 @@ td{padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:middle;o
 .empty{padding:48px 20px;background:var(--soft);border-radius:12px;text-align:center}
 .order{border-bottom:1px solid var(--line);padding:18px 0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr) auto;gap:12px 28px;overflow-wrap:anywhere}.order ul,.lines{margin:0;padding:0;list-style:none}.order li{display:flex;justify-content:space-between;gap:12px}.order li b{white-space:nowrap}
 .chk{display:flex;gap:10px;align-items:center;margin-top:24px}.chk input{width:22px;min-height:22px;flex:none}
-dialog{width:min(620px,calc(100vw - 24px));max-height:92dvh;border:0;border-radius:14px;padding:24px;background:var(--bg);color:var(--ink);overflow:auto}dialog::backdrop{background:#000a}
+dialog{width:min(620px,calc(100vw - 24px));max-height:92vh;max-height:92dvh;border:0;border-radius:14px;padding:24px;background:var(--bg);color:var(--ink);overflow:auto}dialog::backdrop{background:#000a}
 .foot{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}.foot .del{margin-right:auto;color:var(--red)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 .pick{border:1px solid var(--line);border-radius:8px;margin-top:4px;max-height:230px;overflow:auto}.pick:empty{display:none}.pick button{display:flex;width:100%;justify-content:space-between;gap:12px;border:0;border-radius:0;text-align:left}.pick button:hover{background:var(--soft)}
@@ -46,4 +47,6 @@ dialog{width:min(620px,calc(100vw - 24px));max-height:92dvh;border:0;border-radi
  #moves tr,#users tr{display:block;padding:12px 0;border-bottom:1px solid var(--line)}#moves td,#users td{display:block;border:0;padding:1px 0;text-align:left}
  .order{grid-template-columns:minmax(0,1fr)}.order .rb{justify-content:flex-start;flex-wrap:wrap}dialog{padding:18px}
 }
-.drop{position:relative;display:grid;gap:4px;justify-items:center;text-align:center;padding:26px 16px;border:2px dashed var(--ink);border-radius:12px;background:var(--soft);cursor:pointer;margin:0;overflow-wrap:anywhere}.drop:hover{background:var(--y);color:#161616}.drop:hover small{color:#161616}.drop input{position:absolute;inset:0;opacity:0;height:100%;padding:0;cursor:pointer}.drop:focus-within{outline:3px solid #2f7de1;outline-offset:2px}#iPrev table{font-size:14px}#iPrev td{padding:7px 10px}details{margin-top:14px}summary{cursor:pointer;min-height:32px}
+.drop{position:relative;display:grid;gap:4px;justify-items:center;text-align:center;padding:26px 16px;border:2px dashed var(--ink);border-radius:12px;background:var(--soft);cursor:pointer;margin:0;overflow-wrap:anywhere}.drop:hover{background:var(--y);color:#161616}.drop:hover small{color:#161616}.drop input{position:absolute;top:0;left:0;opacity:0;height:100%;padding:0;cursor:pointer}.drop:focus-within{outline:3px solid #2f7de1;outline-offset:2px}#iPrev table{font-size:14px}#iPrev td{padding:7px 10px}details{margin-top:14px}summary{cursor:pointer;min-height:32px}
+/* Điện thoại đời cũ chưa có hộp thoại sẵn */
+dialog:not([open]){display:none}dialog.old{position:fixed;top:4vh;left:0;right:0;margin:auto;z-index:8;box-shadow:0 0 0 100vmax #000a}

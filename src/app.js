@@ -119,11 +119,18 @@ $('form').onsubmit = async e => {
   catch (x) { if ($('dErr')) $('dErr').textContent = x.message; load(); } b.disabled = false;
 };
 const field = (id, label, v = '', at = '') => `<div><label for="${id}">${label}</label><input id="${id}" value="${esc(v)}" autocomplete="off" ${at}></div>`;
+const newId = () => crypto.randomUUID ? crypto.randomUUID() : ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+// iPhone trước iOS 15.4 và trình duyệt cũ chưa có <dialog>
+if (!$('dlg').showModal) {
+  const d = $('dlg'); d.classList.add('old');
+  Object.defineProperty(d, 'open', { get: () => d.hasAttribute('open') });
+  d.showModal = () => d.setAttribute('open', ''); d.close = () => { d.removeAttribute('open'); d.dispatchEvent(new Event('close')); };
+}
 const NUM = 'inputmode="decimal"', val = i => $(i).value.trim();
 const need = (i, label) => { const n = parseNum(val(i)); if (n === null || Number.isNaN(n)) throw new Error(`${label} phải là số`); return n; };
 
 function orderForm(o, pid) {
-  const uid = crypto.randomUUID(), own = Object.fromEntries((o?.items || []).map(i => [i.id, i.qty]));
+  const uid = newId(), own = Object.fromEntries((o?.items || []).map(i => [i.id, i.qty]));
   const lines = (o?.items || []).map(i => ({ id: i.id, qty: f(i.qty) })); if (pid) lines.push({ id: pid, qty: '1' });
   const free = id => r3((P(id)?.available ?? 0) + (own[id] || 0));
   dialog(o ? `Sửa đơn ${no(o.id)}` : 'Tạo đơn hàng', `${field('oCus', 'Khách hàng', o?.customer, 'maxlength="120"')}<label for="oFind">Thêm hàng</label><input id="oFind" type="search" placeholder="Gõ tên hoặc mã hàng" autocomplete="off"><div class="pick" id="oPick"></div><ul class="lines" id="oLines"></ul>${field('oNote', 'Ghi chú (không bắt buộc)', o?.note, 'maxlength="500"')}`, o ? 'Lưu đơn' : 'Đặt hàng', async () => {
@@ -184,7 +191,7 @@ function importForm() {
       if (!name || !sku) { if (r.some(c => str(c))) skip++; return; }
       const x = { line: i + 1, sku, name, unit: str(at(r, 'unit')).replace(/^0$/, ''), stock: n(at(r, 'stock')), min_stock: n(at(r, 'min_stock')) }, y = by['$' + plainKey(sku)];
       if (!y) { by['$' + plainKey(sku)] = x; rows.push(x); }
-      else if (y.name === name && plainKey(y.unit) === plainKey(x.unit)) { y.stock = y.stock == null ? x.stock : x.stock == null ? y.stock : r3(y.stock + x.stock); y.min_stock ??= x.min_stock; merged++; }
+      else if (y.name === name && plainKey(y.unit) === plainKey(x.unit)) { y.stock = y.stock == null ? x.stock : x.stock == null ? y.stock : r3(y.stock + x.stock); y.min_stock = y.min_stock ?? x.min_stock; merged++; }
       else clash.push(sku);
     });
     const neg = rows.filter(r => r.stock < 0), s = v => v == null ? '' : Number.isNaN(v) ? '?' : f(v);
