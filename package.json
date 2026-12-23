@@ -1,0 +1,24 @@
+{
+  "name": "ton-kho",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && wrangler dev",
+    "deploy": "node build.mjs && wrangler deploy",
+    "test": "node build.mjs && node test/api.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "SETUP_KEY": {
+        "description": "Tự đặt một chuỗi dài, khó đoán (ví dụ 20 ký tự). Dùng **một lần** để tạo tài khoản quản trị khi mở trang lần đầu. Đừng để trống."
+      },
+      "DB": {
+        "description": "Nơi lưu hàng hóa, đơn hàng và nhân viên. Giữ nguyên tên gợi ý."
+      }
+    }
+  }
+}

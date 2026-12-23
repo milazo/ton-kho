@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tồn kho cho sale</title><meta name="robots" content="noindex"><meta name="theme-color" content="#ffc917">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23ffc917'/%3E%3Cpath d='M6 11l10-5 10 5v11l-10 5-10-5zM6 11l10 5 10-5M16 16v11' fill='none' stroke='%23161616' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/app.css"></head>
+<body>
+<main id="gate" hidden><form id="login">
+  <h1>Tồn kho</h1><p id="gateNote">Nhập mã số nhân viên để xem hàng.</p>
+  <div id="setupBox" hidden><label for="sKey">Khóa thiết lập</label><input id="sKey" type="password" autocomplete="off"><label for="sName">Tên người quản trị</label><input id="sName" autocomplete="name"></div>
+  <label for="code" id="codeLabel">Mã số</label><input id="code" type="password" inputmode="numeric" maxlength="12" autocomplete="current-password" required>
+  <p class="err" id="gateErr" role="alert"></p><button class="pri">Đăng nhập</button></form></main>
+<div id="app" hidden>
+  <header><b>Tồn kho</b><nav id="tabs"></nav><span id="who"></span><button id="logout">Đăng xuất</button></header>
+  <p id="offline" role="status" hidden>Mất kết nối, số liệu có thể đã cũ.</p>
+  <section id="v-stock"><div class="top"><h1 id="headline"></h1><div class="acts" id="stockActs"></div></div>
+    <div class="tools"><input id="find" type="search" placeholder="Tìm tên hoặc mã hàng" aria-label="Tìm hàng"><div id="chips" class="chips"></div></div>
+    <div id="stock"></div></section>
+  <section id="v-orders" hidden><div class="top"><h1>Đơn hàng</h1><div class="acts"><button class="pri" data-a="newOrder">Tạo đơn</button></div></div>
+    <div class="tools"><input id="findO" type="search" placeholder="Tìm khách, mã đơn, người bán" aria-label="Tìm đơn"><div id="ochips" class="chips"></div></div><div id="orders"></div></section>
+  <section id="v-moves" hidden><div class="top"><h1>Nhật ký kho</h1></div><p class="mut">200 lần thay đổi gần nhất.</p><div id="moves"></div></section>
+  <section id="v-users" hidden><div class="top"><h1>Nhân viên</h1><div class="acts"><button class="pri" data-a="newUser">Thêm nhân viên</button></div></div><div id="users"></div>
+    <label class="chk"><input type="checkbox" id="oversell"> Cho phép đặt vượt số còn bán được</label></section>
+</div>
+<dialog id="dlg"><form id="form" novalidate></form></dialog>
+<div id="toast" role="status"></div>
+<script src="/app.js"></script></body></html>
