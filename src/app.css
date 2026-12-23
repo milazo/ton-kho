@@ -38,8 +38,8 @@ dialog{width:min(620px,calc(100vw - 24px));max-height:92vh;max-height:92dvh;bord
 .pick{border:1px solid var(--line);border-radius:8px;margin-top:4px;max-height:230px;overflow:auto}.pick:empty{display:none}.pick button{display:flex;width:100%;justify-content:space-between;gap:12px;border:0;border-radius:0;text-align:left}.pick button:hover{background:var(--soft)}
 .lines li{display:grid;grid-template-columns:minmax(0,1fr) 100px 44px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.lines input{text-align:right}.lines small{display:block}
 #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:8px;max-width:calc(100vw - 32px);width:max-content;z-index:9}#toast:empty{display:none}
-@media(max-width:760px){
- header{padding-block:6px}nav{order:3;width:100%;overflow-x:auto}nav button{flex:1 0 auto;padding:8px 10px}#who{margin-left:auto}
+@media(max-width:900px){
+ header{padding-block:6px}nav{order:3;width:100%;overflow-x:auto}nav button{flex:1 0 auto;padding:8px 6px}#who{margin-left:auto}
  #stock thead,#moves thead,#users thead{display:none}
  #stock tr{display:grid;grid-template-columns:repeat(3,1fr);padding:14px 0;border-bottom:1px solid var(--line)}#stock td{border:0;padding:2px 0;text-align:left}
  #stock .full{grid-column:1/-1}#stock .n::before{content:attr(data-l);display:block;font-size:13px;color:var(--mut);font-weight:400}#stock .n{font-size:20px}
@@ -50,3 +50,11 @@ dialog{width:min(620px,calc(100vw - 24px));max-height:92vh;max-height:92dvh;bord
 .drop{position:relative;display:grid;gap:4px;justify-items:center;text-align:center;padding:26px 16px;border:2px dashed var(--ink);border-radius:12px;background:var(--soft);cursor:pointer;margin:0;overflow-wrap:anywhere}.drop:hover{background:var(--y);color:#161616}.drop:hover small{color:#161616}.drop input{position:absolute;top:0;left:0;opacity:0;height:100%;padding:0;cursor:pointer}.drop:focus-within{outline:3px solid #2f7de1;outline-offset:2px}#iPrev table{font-size:14px}#iPrev td{padding:7px 10px}details{margin-top:14px}summary{cursor:pointer;min-height:32px}
 /* Điện thoại đời cũ chưa có hộp thoại sẵn */
 dialog:not([open]){display:none}dialog.old{position:fixed;top:4vh;left:0;right:0;margin:auto;z-index:8;box-shadow:0 0 0 100vmax #000a}
+/* Nút theo việc: xanh = nhập xuất, vàng = đặt hàng, đỏ = hủy, xám = sửa */
+button{white-space:nowrap;min-width:max-content}.pick button{white-space:normal;min-width:0}th{overflow-wrap:normal}#stock th{white-space:nowrap}
+.rb button{min-height:40px;padding:6px 14px;border-color:transparent;background:var(--line);font-weight:600;font-size:15px}.rb button:hover{border-color:currentColor}
+.rb [data-a=move],.rb [data-a=ship]{background:#17694a;color:#fff}.rb [data-a=newOrder]{background:var(--y);color:#161616}.rb [data-a=cancel]{color:var(--red)}
+@media(min-width:901px){.rb{align-items:center;gap:8px}#stock td.full:last-child{width:1px}}
+@media(min-width:901px) and (max-width:1080px){#stock .bar,#stock th:nth-child(2){display:none}#stock td,#stock th{padding-inline:7px}}
+@media(max-width:900px){#stock .rb{display:flex;gap:8px;margin-top:10px}#stock .rb button{flex:1 1 0;min-height:44px}}
+@media(min-width:600px) and (max-width:900px){#stock .rb button{flex:0 0 130px}}
