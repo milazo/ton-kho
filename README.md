@@ -16,13 +16,11 @@ Web app xem tồn kho, đặt hàng và cảnh báo sắp hết. Chạy trên Cl
 
 ## Tạo link công khai
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/milazo/ton-kho)
-
-1. Bấm nút trên, đăng ký hoặc đăng nhập Cloudflare, rồi cho phép kết nối GitHub.
-2. Ô tên kho mã (repository): đổi thành `ton-kho-web`, vì tên `ton-kho` đã có. Chọn private nếu được hỏi.
-3. Ô `SETUP_KEY`: tự đặt một chuỗi dài và ghi lại. Các ô khác giữ nguyên.
-4. Bấm triển khai và chờ. Link có dạng `https://ton-kho.<tên-của-bạn>.workers.dev`.
-5. Mở link **ngay**, nhập `SETUP_KEY` để tạo tài khoản quản trị, rồi vào mục Nhân viên để cấp mã số.
+1. Vào [Cloudflare](https://dash.cloudflare.com/?to=/:account/workers-and-pages), mục **Workers & Pages** → **Create application** → **GitHub**.
+2. Cho phép Cloudflare truy cập kho mã `ton-kho`, rồi chọn kho mã đó.
+3. Giữ nguyên các ô, bấm **Save and Deploy**. Nơi lưu dữ liệu được tạo tự động.
+4. Mở ứng dụng vừa tạo → **Settings** → **Variables and Secrets** → **Add**: loại **Secret**, tên `SETUP_KEY`, giá trị là một chuỗi dài tự đặt.
+5. Mở link `https://ton-kho.<tên-của-bạn>.workers.dev`, nhập `SETUP_KEY` để tạo tài khoản quản trị, rồi vào mục Nhân viên để cấp mã số.
 
 Người dùng chỉ cần link và mã số, không cần tài khoản GitHub hay Cloudflare. Kho mã này không chứa dữ liệu kho hàng.
 
